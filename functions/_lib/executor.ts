@@ -79,11 +79,31 @@ async function updateWorkflowRunStatus(runId: string, status: string) {
 /**
  * Resolves {{output.field}} template variables using the previous step's output
  */
-function resolveTemplate(template: string, output: any): string {
+function resolveTemplate(template: any, output: any): any {
   if (!output || !template) return template || '';
+  
+  if (typeof template === 'object') {
+    let str = JSON.stringify(template);
+    str = str.replace(/\{\{output\.(.*?)\}\}/g, (_, path) => {
+      const value = path.split('.').reduce((o: any, p: string) => (o || {})[p], output);
+      if (value === undefined) return '';
+      if (typeof value === 'string') {
+        return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
+      }
+      return JSON.stringify(value);
+    });
+    try {
+      return JSON.parse(str);
+    } catch (e) {
+      return str; // Fallback to string if parsing fails
+    }
+  }
+
+  if (typeof template !== 'string') return template;
+
   return template.replace(/\{\{output\.(.*?)\}\}/g, (_, path) => {
     const value = path.split('.').reduce((o: any, p: string) => (o || {})[p], output);
-    return value !== undefined ? String(value) : '';
+    return value !== undefined ? (typeof value === 'object' ? JSON.stringify(value) : String(value)) : '';
   });
 }
 
